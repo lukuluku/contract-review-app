@@ -14,7 +14,8 @@
   const messages = document.getElementById('messages');
   const sendBtn = form.querySelector('button[type="submit"]');
 
-  const WEBHOOK_URL = 'https://sibanibi.app.n8n.cloud/webhook-test/5b6cf496-c2d1-4e09-b581-658a453967c8';
+  // The webhook address lives in config.js (kept out of GitHub). See config.example.js.
+  const WEBHOOK_URL = (window.APP_CONFIG && window.APP_CONFIG.WEBHOOK_URL) || '';
   let currentUrl = null;
   let currentFile = null;
   let busy = false;
@@ -130,6 +131,9 @@
   }
 
   async function askWebhook(file, message) {
+    if (!WEBHOOK_URL || WEBHOOK_URL.startsWith('PASTE_')) {
+      throw new Error('The webhook address is not set. Add it to config.js.');
+    }
     const body = new FormData();
     body.append('file', file, file.name);
     body.append('message', message);
