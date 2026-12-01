@@ -1,0 +1,243 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+:root {
+  --navy: #12234a;
+  --navy-soft: #55627f;
+  --orange: #f26b1d;
+  --orange-hover: #e05d12;
+  --bg: #eef1f6;
+  --panel: #ffffff;
+  --line: #e3e8f2;
+  --line-strong: #d5dbe8;
+  --tint: #f6f8fc;
+  --bubble: #eef1f6;
+  --radius: 12px;
+}
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--navy);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ---------- Top bar ---------- */
+.topbar {
+  flex-shrink: 0;
+  height: 64px;
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--navy);
+  color: #fff;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.logo {
+  width: 32px; height: 32px;
+  display: grid; place-items: center;
+  border-radius: 8px;
+  background: var(--orange);
+  color: var(--navy);
+}
+.brand-name { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+
+.status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c9d3e8; }
+.status .dot { width: 8px; height: 8px; border-radius: 50%; background: #6c7a99; }
+.status.loaded .dot { background: var(--orange); }
+
+/* ---------- Layout ---------- */
+.layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  padding: 24px 32px 32px;
+}
+
+.panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.panel-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 72px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.panel-title { min-width: 0; }
+.panel-title h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.panel-title p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--navy-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  height: 44px;
+  padding: 0 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.btn:focus-visible, .chat-form input:focus-visible, .drop-zone:focus-visible {
+  outline: 3px solid rgba(242, 107, 29, .45);
+  outline-offset: 2px;
+}
+.btn-outline { background: #fff; color: var(--navy); border: 1px solid var(--navy); }
+.btn-outline:hover { background: var(--tint); }
+.btn-accent { background: var(--orange); color: var(--navy); border: 0; font-weight: 700; padding: 0 24px; }
+.btn-accent:hover { background: var(--orange-hover); }
+
+/* ---------- Upload / viewer ---------- */
+.drop-zone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  border: 2px dashed #b9c3d9;
+  border-radius: 10px;
+  background: var(--tint);
+  color: var(--navy-soft);
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.drop-zone:hover, .drop-zone.dragover { border-color: var(--orange); background: #fff6ef; }
+.drop-icon {
+  width: 56px; height: 56px;
+  display: grid; place-items: center;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #fff;
+}
+.drop-title { margin: 0 0 4px; font-size: 16px; font-weight: 600; color: var(--navy); }
+.drop-sub { margin: 0; font-size: 13px; }
+.browse { color: #b8480a; font-weight: 600; text-decoration: underline; }
+
+.error { margin: 12px 0 0; font-size: 13px; color: #b42318; }
+
+.viewer { flex: 1; min-height: 0; display: flex; }
+.viewer iframe {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #dde3ef;
+}
+
+/* ---------- Chat ---------- */
+.messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 20px;
+}
+.msg {
+  max-width: 80%;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.msg.bot { align-self: flex-start; background: var(--bubble); border-radius: 16px 16px 16px 4px; }
+.msg.user { align-self: flex-end; background: var(--navy); color: #fff; border-radius: 16px 16px 4px 16px; }
+
+.msg.pending { color: var(--navy-soft); font-style: italic; }
+.msg.error-msg { background: #fdecea; color: #8a1c12; }
+.meta-label {
+  margin: 14px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--navy-soft);
+}
+.citation {
+  margin: 0 0 6px;
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.reasoning { font-size: 13px; color: var(--navy-soft); }
+.btn:disabled { opacity: .6; cursor: not-allowed; }
+
+.chat-form {
+  flex-shrink: 0;
+  display: flex;
+  gap: 12px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--tint);
+}
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid #b9c3d9;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--navy);
+  font: inherit;
+  font-size: 14px;
+}
+.chat-form input::placeholder { color: #6b7894; }
+
+/* Narrow screens: panels stack, page scrolls */
+@media (max-width: 800px) {
+  body { overflow: auto; }
+  .topbar { padding: 0 16px; }
+  .layout { grid-template-columns: 1fr; grid-auto-rows: minmax(480px, 80vh); padding: 16px; gap: 16px; }
+}

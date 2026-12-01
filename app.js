@@ -1,0 +1,189 @@
+(function () {
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+  const viewer = document.getElementById('viewer');
+  const frame = document.getElementById('pdf-frame');
+  const fileMeta = document.getElementById('file-meta');
+  const errorEl = document.getElementById('upload-error');
+  const replaceBtn = document.getElementById('replace-btn');
+  const status = document.getElementById('status');
+  const statusText = document.getElementById('status-text');
+
+  const form = document.getElementById('chat-form');
+  const input = document.getElementById('chat-input');
+  const messages = document.getElementById('messages');
+  const sendBtn = form.querySelector('button[type="submit"]');
+
+  const WEBHOOK_URL = 'https://sibanibi.app.n8n.cloud/webhook-test/5b6cf496-c2d1-4e09-b581-658a453967c8';
+  let currentUrl = null;
+  let currentFile = null;
+  let busy = false;
+
+  function showError(msg) {
+    errorEl.textContent = msg;
+    errorEl.hidden = !msg;
+  }
+
+  function formatSize(bytes) {
+    if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function handleFile(file) {
+    if (!file) return;
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    if (!isPdf) {
+      showError('That file is not a PDF. Please choose a .pdf contract.');
+      return;
+    }
+    showError('');
+    currentFile = file;
+    if (currentUrl) URL.revokeObjectURL(currentUrl);
+    currentUrl = URL.createObjectURL(file);
+    frame.src = currentUrl + '#view=FitH';
+
+    fileMeta.textContent = file.name + ' · ' + formatSize(file.size);
+    dropZone.hidden = true;
+    viewer.hidden = false;
+    replaceBtn.hidden = false;
+    status.classList.add('loaded');
+    statusText.textContent = '1 document loaded';
+    addMessage('bot', 'Loaded "' + file.name + '". What would you like to know?');
+  }
+
+  // Upload interactions
+  dropZone.addEventListener('click', () => fileInput.click());
+  dropZone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fileInput.click();
+    }
+  });
+  replaceBtn.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    handleFile(fileInput.files[0]);
+    fileInput.value = '';
+  });
+
+  // Drag & drop works on the whole left panel once a file is loaded, too
+  const leftPanel = dropZone.closest('.panel');
+  ['dragenter', 'dragover'].forEach((ev) =>
+    leftPanel.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    })
+  );
+  ['dragleave', 'drop'].forEach((ev) =>
+    leftPanel.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+    })
+  );
+  leftPanel.addEventListener('drop', (e) => handleFile(e.dataTransfer.files[0]));
+
+  // Chat
+  function addMessage(who, text) {
+    const el = document.createElement('div');
+    el.className = 'msg ' + who;
+    el.textContent = text;
+    messages.appendChild(el);
+    messages.scrollTop = messages.scrollHeight;
+    return el;
+  }
+
+  // Assistant reply: answer, then citations and reasoning beneath it
+  function addAssistantReply(data) {
+    const el = document.createElement('div');
+    el.className = 'msg bot';
+
+    const answer = document.createElement('div');
+    answer.textContent = String(data.response || '');
+    el.appendChild(answer);
+
+    const citations = Array.isArray(data.citation) ? data.citation.filter(Boolean) : [];
+    if (citations.length) {
+      const label = document.createElement('div');
+      label.className = 'meta-label';
+      label.textContent = 'Citations';
+      el.appendChild(label);
+      citations.forEach((c) => {
+        const q = document.createElement('blockquote');
+        q.className = 'citation';
+        q.textContent = String(c);
+        el.appendChild(q);
+      });
+    }
+
+    if (data.reasoning) {
+      const label = document.createElement('div');
+      label.className = 'meta-label';
+      label.textContent = 'Reasoning';
+      el.appendChild(label);
+      const r = document.createElement('div');
+      r.className = 'reasoning';
+      r.textContent = String(data.reasoning);
+      el.appendChild(r);
+    }
+
+    messages.appendChild(el);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  async function askWebhook(file, message) {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    body.append('message', message);
+
+    const res = await fetch(WEBHOOK_URL, { method: 'POST', body });
+    if (!res.ok) throw new Error('The server returned ' + res.status + '.');
+
+    const raw = await res.text();
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (_) {
+      throw new Error('The server did not return valid JSON.');
+    }
+    // n8n may wrap the object in an array
+    if (Array.isArray(data)) data = data[0];
+    if (!data || typeof data.response !== 'string') {
+      throw new Error('The reply was missing a "response" field.');
+    }
+    return data;
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text || busy) return;
+
+    if (!currentFile) {
+      addMessage('user', text);
+      input.value = '';
+      addMessage('bot', 'Please upload a PDF contract first, then ask your question again.');
+      return;
+    }
+
+    addMessage('user', text);
+    input.value = '';
+    busy = true;
+    sendBtn.disabled = true;
+    const pending = addMessage('bot', 'Reviewing the contract…');
+    pending.classList.add('pending');
+
+    try {
+      const data = await askWebhook(currentFile, text);
+      pending.remove();
+      addAssistantReply(data);
+    } catch (err) {
+      pending.classList.remove('pending');
+      pending.classList.add('error-msg');
+      pending.textContent = 'Sorry, something went wrong. ' + (err.message || '') +
+        ' Please try again.';
+    } finally {
+      busy = false;
+      sendBtn.disabled = false;
+      input.focus();
+    }
+  });
+})();
