@@ -135,18 +135,27 @@
       throw new Error('The webhook address is not set. Add it to config.js.');
     }
     const body = new FormData();
-    body.append('file', file, file.name);
+    body.append('data0', file, file.name);
     body.append('message', message);
 
     const res = await fetch(WEBHOOK_URL, { method: 'POST', body });
     if (!res.ok) throw new Error('The server returned ' + res.status + '.');
 
     const raw = await res.text();
+    console.log('Webhook raw reply:', raw);
     let data;
     try {
       data = JSON.parse(raw);
     } catch (_) {
-      throw new Error('The server did not return valid JSON.');
+      // Tolerate stray text or ``` fences around the JSON object
+      const start = raw.indexOf('{');
+      const end = raw.lastIndexOf('}');
+      try {
+        data = JSON.parse(raw.slice(start, end + 1));
+      } catch (__) {
+        const preview = raw.trim() ? ' It sent: "' + raw.trim().slice(0, 120) + '"' : ' The reply was empty.';
+        throw new Error('The server did not return valid JSON.' + preview);
+      }
     }
     // n8n may wrap the object in an array
     if (Array.isArray(data)) data = data[0];
