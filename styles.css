@@ -383,7 +383,10 @@ body {
 .modal input[type="text"]:focus-visible, .modal input[type="email"]:focus-visible, .modal textarea:focus-visible {
   outline: none; border-color: var(--border-focus); box-shadow: 0 0 0 2px rgba(17, 90, 203, 0.2);
 }
-.modal .invalid { border-color: var(--danger-text); }
+.modal input.invalid,
+.modal input.invalid:hover,
+.modal textarea.invalid,
+.modal textarea.invalid:hover { border-color: var(--danger-text); }
 .modal input:disabled, .modal textarea:disabled { background: var(--bg-sunken); color: var(--text-secondary); cursor: not-allowed; }
 
 .rating { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-2); }

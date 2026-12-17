@@ -184,11 +184,11 @@
 
   // Save the exchange to Supabase. Fire-and-forget: a failure is only logged, never shown,
   // and never delays the answer that is already on screen.
-  function saveExchange(question, data) {
+  function saveExchange(question, data, file) {
     try {
       const citations = Array.isArray(data.citation) ? data.citation.filter(Boolean).map(String) : [];
       window.Db.saveChatMessage({
-        contract_name: contractNameOf(currentFile),
+        contract_name: contractNameOf(file),
         question: question,
         response: String(data.response || ''),
         citation: citations.length ? citations : null,
@@ -247,7 +247,6 @@
     if (!res.ok) throw new Error('The server returned ' + res.status + '.');
 
     const raw = await res.text();
-    console.log('Webhook raw reply:', raw);
     let data;
     try {
       data = JSON.parse(raw);
@@ -289,11 +288,16 @@
     const pending = addMessage('bot', 'Reviewing the contract…');
     pending.classList.add('pending');
 
+    const askedId = ingestId;
+    const askedFile = currentFile;
+
     try {
       const data = await askWebhook(text);
       pending.remove();
+      // The contract was replaced while this question was in flight: drop the stale answer
+      if (askedId !== ingestId) return;
       addAssistantReply(data);
-      saveExchange(text, data);
+      saveExchange(text, data, askedFile);
     } catch (err) {
       pending.classList.remove('pending');
       pending.classList.add('error-msg');
