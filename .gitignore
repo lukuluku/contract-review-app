@@ -1,4 +1,6 @@
-# Private settings (webhook address)
+# Private settings (webhook addresses, Supabase keys)
+.env
+.env.*
 config.js
 
 # macOS

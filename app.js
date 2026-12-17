@@ -40,7 +40,7 @@
 
   // Send the PDF once to the ingestion webhook (binary form-data, field "data")
   async function ingestFile(file) {
-    if (!INGEST_WEBHOOK_URL || INGEST_WEBHOOK_URL.startsWith('PASTE_')) {
+    if (!INGEST_WEBHOOK_URL || INGEST_WEBHOOK_URL.startsWith('YOUR_')) {
       throw new Error('The ingestion webhook address is not set. Add it to config.js.');
     }
     const body = new FormData();
@@ -237,7 +237,7 @@
   };
 
   async function askWebhook(message) {
-    if (!CHAT_WEBHOOK_URL || CHAT_WEBHOOK_URL.startsWith('PASTE_')) {
+    if (!CHAT_WEBHOOK_URL || CHAT_WEBHOOK_URL.startsWith('YOUR_')) {
       throw new Error('The chat webhook address is not set. Add it to config.js.');
     }
     const body = new FormData();

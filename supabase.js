@@ -7,7 +7,7 @@
   const TIMEOUT_MS = 15000;
 
   function configured() {
-    return !!URL_BASE && !!KEY && !URL_BASE.startsWith('PASTE_') && !KEY.startsWith('PASTE_');
+    return !!URL_BASE && !!KEY && !URL_BASE.startsWith('YOUR_') && !KEY.startsWith('YOUR_');
   }
 
   async function request(path, options) {
