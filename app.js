@@ -83,6 +83,7 @@
       addMessage('bot', 'Loaded "' + file.name + '". What would you like to know?');
       setChatEnabled(true);
       input.focus();
+      restoreHistory(file, myId);
     } catch (err) {
       if (myId !== ingestId) { indexing.remove(); return; }
       indexing.classList.remove('pending');
@@ -135,7 +136,7 @@
   }
 
   // Assistant reply: answer, then citations and reasoning beneath it
-  function addAssistantReply(data) {
+  function buildAssistantReply(data) {
     const el = document.createElement('div');
     el.className = 'msg bot';
 
@@ -167,10 +168,73 @@
       r.textContent = String(data.reasoning);
       el.appendChild(r);
     }
+    return el;
+  }
 
-    messages.appendChild(el);
+  function addAssistantReply(data) {
+    messages.appendChild(buildAssistantReply(data));
     messages.scrollTop = messages.scrollHeight;
   }
+
+  // Contract name from the uploaded file: extension stripped, trimmed
+  function contractNameOf(file) {
+    const name = file && file.name ? file.name.replace(/\.pdf$/i, '').trim() : '';
+    return name || 'Untitled contract';
+  }
+
+  // Save the exchange to Supabase. Fire-and-forget: a failure is only logged, never shown,
+  // and never delays the answer that is already on screen.
+  function saveExchange(question, data) {
+    try {
+      const citations = Array.isArray(data.citation) ? data.citation.filter(Boolean).map(String) : [];
+      window.Db.saveChatMessage({
+        contract_name: contractNameOf(currentFile),
+        question: question,
+        response: String(data.response || ''),
+        citation: citations.length ? citations : null,
+        reasoning: data.reasoning ? String(data.reasoning) : null
+      }).catch((err) => console.warn('Chat history save failed:', err));
+    } catch (err) {
+      console.warn('Chat history save failed:', err);
+    }
+  }
+
+  // Show earlier saved messages for the same contract above the new conversation
+  async function restoreHistory(file, myId) {
+    try {
+      const rows = await window.Db.loadConversation(contractNameOf(file));
+      if (!rows.length || myId !== ingestId) return;
+      const frag = document.createDocumentFragment();
+      const note = document.createElement('div');
+      note.className = 'history-divider';
+      note.textContent = 'Earlier conversation';
+      frag.appendChild(note);
+      rows.forEach((r) => {
+        const q = document.createElement('div');
+        q.className = 'msg user';
+        q.textContent = r.question;
+        frag.appendChild(q);
+        frag.appendChild(buildAssistantReply(r));
+      });
+      const end = document.createElement('div');
+      end.className = 'history-divider';
+      end.textContent = 'This session';
+      frag.appendChild(end);
+      messages.insertBefore(frag, messages.children[1] || null);
+    } catch (err) {
+      console.warn('Chat history load failed:', err);
+    }
+  }
+
+  window.ContractChat = {
+    buildAssistantReply: buildAssistantReply,
+    buildUserMessage: function (text) {
+      const el = document.createElement('div');
+      el.className = 'msg user';
+      el.textContent = text;
+      return el;
+    }
+  };
 
   async function askWebhook(message) {
     if (!CHAT_WEBHOOK_URL || CHAT_WEBHOOK_URL.startsWith('PASTE_')) {
@@ -229,6 +293,7 @@
       const data = await askWebhook(text);
       pending.remove();
       addAssistantReply(data);
+      saveExchange(text, data);
     } catch (err) {
       pending.classList.remove('pending');
       pending.classList.add('error-msg');
