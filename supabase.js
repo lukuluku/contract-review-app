@@ -10,7 +10,7 @@
     return !!URL_BASE && !!KEY && !URL_BASE.startsWith('YOUR_') && !KEY.startsWith('YOUR_');
   }
 
-  async function request(path, options) {
+  async function request(path, options, wantResponse) {
     if (!configured()) throw new Error('Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY to config.js.');
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -24,6 +24,7 @@
         }, options && options.headers)
       }));
       if (!res.ok) throw new Error('Supabase returned ' + res.status + '.');
+      if (wantResponse) return res;
       return res.status === 204 ? null : res.json().catch(() => null);
     } finally {
       clearTimeout(timer);
@@ -58,6 +59,26 @@
         '&order=created_at.desc&limit=200';
       const rows = await request(q, { method: 'GET' });
       return (rows || []).reverse();
+    },
+
+    // Total number of saved responses in chat_messages
+    async countChatMessages() {
+      const res = await request('chat_messages?select=question&limit=1', {
+        method: 'GET',
+        headers: { Prefer: 'count=exact' }
+      }, true);
+      const total = Number((res.headers.get('Content-Range') || '').split('/')[1]);
+      if (!Number.isInteger(total) || total < 0) throw new Error('Could not read the saved response count.');
+      return total;
+    },
+
+    // The most recent `limit` responses (question, response, citation, reasoning only), oldest first
+    async recentResponses(limit) {
+      const q = 'chat_messages?select=question,response,citation,reasoning' +
+        '&order=created_at.desc&limit=' + encodeURIComponent(limit);
+      const rows = await request(q, { method: 'GET' });
+      if (!Array.isArray(rows)) throw new Error('Unexpected reply from Supabase.');
+      return rows.reverse();
     }
   };
 })();

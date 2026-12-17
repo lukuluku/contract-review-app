@@ -63,6 +63,10 @@
           <h2>Chat</h2>
           <p>Ask questions about this contract</p>
         </div>
+        <button type="button" id="download-open" class="btn btn-outline" aria-haspopup="dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>
+          Download Responses
+        </button>
       </div>
 
       <div id="messages" class="messages" aria-live="polite">
@@ -162,10 +166,40 @@
     </div>
   </dialog>
 
+  <dialog id="download-dialog" class="modal" aria-labelledby="download-title">
+    <div class="modal-head">
+      <div>
+        <h2 id="download-title">Download responses</h2>
+        <p id="download-sub">Export saved responses as config.json</p>
+      </div>
+      <button type="button" class="icon-btn" id="download-close" aria-label="Close download dialog">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" aria-live="polite">
+      <p id="download-error" class="banner banner-danger" role="alert" hidden></p>
+      <p id="download-empty" class="download-note" hidden>No saved responses yet. Ask a question about a contract first, then come back to download.</p>
+      <p id="download-loading" class="download-note">Checking saved responses…</p>
+      <div id="download-choices" hidden>
+        <p class="download-note" id="download-count"></p>
+        <div class="download-presets" role="group" aria-label="How many recent responses to download">
+          <button type="button" class="btn btn-outline" data-count="5">Last 5</button>
+          <button type="button" class="btn btn-outline" data-count="10">Last 10</button>
+          <button type="button" class="btn btn-outline" data-count="20">Last 20</button>
+          <button type="button" class="btn btn-outline" data-count="all">All</button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline" id="download-cancel">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
   <script src="config.js"></script>
   <script src="supabase.js"></script>
   <script src="app.js"></script>
   <script src="history.js"></script>
   <script src="feedback.js"></script>
+  <script src="download.js"></script>
 </body>
 </html>
