@@ -14,10 +14,13 @@
   const messages = document.getElementById('messages');
   const sendBtn = form.querySelector('button[type="submit"]');
 
-  // The webhook address lives in config.js (kept out of GitHub). See config.example.js.
-  const WEBHOOK_URL = (window.APP_CONFIG && window.APP_CONFIG.WEBHOOK_URL) || '';
+  // The webhook addresses live in config.js (kept out of GitHub). See config.example.js.
+  const CONFIG = window.APP_CONFIG || {};
+  const INGEST_WEBHOOK_URL = CONFIG.INGEST_WEBHOOK_URL || '';
+  const CHAT_WEBHOOK_URL = CONFIG.CHAT_WEBHOOK_URL || '';
   let currentUrl = null;
-  let currentFile = null;
+  let currentFile = null; // set only once the contract has been indexed successfully
+  let ingestId = 0; // identifies the latest upload, so a stale ingestion result is ignored
   let busy = false;
 
   function showError(msg) {
@@ -30,7 +33,23 @@
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   }
 
-  function handleFile(file) {
+  function setChatEnabled(enabled) {
+    input.disabled = !enabled;
+    sendBtn.disabled = !enabled;
+  }
+
+  // Send the PDF once to the ingestion webhook (binary form-data, field "data")
+  async function ingestFile(file) {
+    if (!INGEST_WEBHOOK_URL || INGEST_WEBHOOK_URL.startsWith('PASTE_')) {
+      throw new Error('The ingestion webhook address is not set. Add it to config.js.');
+    }
+    const body = new FormData();
+    body.append('data', file, file.name);
+    const res = await fetch(INGEST_WEBHOOK_URL, { method: 'POST', body });
+    if (!res.ok) throw new Error('The server returned ' + res.status + '.');
+  }
+
+  async function handleFile(file) {
     if (!file) return;
     const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
     if (!isPdf) {
@@ -38,7 +57,9 @@
       return;
     }
     showError('');
-    currentFile = file;
+    currentFile = null;
+    const myId = ++ingestId;
+    setChatEnabled(false);
     if (currentUrl) URL.revokeObjectURL(currentUrl);
     currentUrl = URL.createObjectURL(file);
     frame.src = currentUrl + '#view=FitH';
@@ -47,9 +68,30 @@
     dropZone.hidden = true;
     viewer.hidden = false;
     replaceBtn.hidden = false;
-    status.classList.add('loaded');
-    statusText.textContent = '1 document loaded';
-    addMessage('bot', 'Loaded "' + file.name + '". What would you like to know?');
+    status.classList.remove('loaded');
+    statusText.textContent = 'Indexing contract…';
+    const indexing = addMessage('bot', 'Indexing contract…');
+    indexing.classList.add('pending');
+
+    try {
+      await ingestFile(file);
+      if (myId !== ingestId) { indexing.remove(); return; }
+      indexing.remove();
+      currentFile = file;
+      status.classList.add('loaded');
+      statusText.textContent = '1 document loaded';
+      addMessage('bot', 'Loaded "' + file.name + '". What would you like to know?');
+      setChatEnabled(true);
+      input.focus();
+    } catch (err) {
+      if (myId !== ingestId) { indexing.remove(); return; }
+      indexing.classList.remove('pending');
+      indexing.classList.add('error-msg');
+      indexing.textContent = 'Sorry, the contract could not be indexed. ' + (err.message || '') +
+        ' Please upload it again.';
+      statusText.textContent = 'Indexing failed';
+      showError('Indexing failed. Use "Replace file" to upload the contract again.');
+    }
   }
 
   // Upload interactions
@@ -130,15 +172,14 @@
     messages.scrollTop = messages.scrollHeight;
   }
 
-  async function askWebhook(file, message) {
-    if (!WEBHOOK_URL || WEBHOOK_URL.startsWith('PASTE_')) {
-      throw new Error('The webhook address is not set. Add it to config.js.');
+  async function askWebhook(message) {
+    if (!CHAT_WEBHOOK_URL || CHAT_WEBHOOK_URL.startsWith('PASTE_')) {
+      throw new Error('The chat webhook address is not set. Add it to config.js.');
     }
     const body = new FormData();
-    body.append('data0', file, file.name);
     body.append('message', message);
 
-    const res = await fetch(WEBHOOK_URL, { method: 'POST', body });
+    const res = await fetch(CHAT_WEBHOOK_URL, { method: 'POST', body });
     if (!res.ok) throw new Error('The server returned ' + res.status + '.');
 
     const raw = await res.text();
@@ -185,7 +226,7 @@
     pending.classList.add('pending');
 
     try {
-      const data = await askWebhook(currentFile, text);
+      const data = await askWebhook(text);
       pending.remove();
       addAssistantReply(data);
     } catch (err) {
@@ -195,8 +236,8 @@
         ' Please try again.';
     } finally {
       busy = false;
-      sendBtn.disabled = false;
-      input.focus();
+      setChatEnabled(!!currentFile);
+      if (currentFile) input.focus();
     }
   });
 })();
